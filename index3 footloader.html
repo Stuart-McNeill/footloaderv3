@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Foot Analysis Tool</title>
+    <style>
+        :root {
+            --primary: #00f2ff;
+            --bg: #0a0a0c;
+            --panel-bg: rgba(25, 25, 30, 0.9);
+            --border: rgba(255, 255, 255, 0.1);
+        }
+
+        body, html {
+            margin: 0; padding: 0;
+            width: 100%; height: 100%;
+            overflow: hidden;
+            background-color: var(--bg);
+            font-family: 'Inter', -apple-system, sans-serif;
+            color: white;
+        }
+
+        #ui-layer {
+            position: absolute;
+            top: 20px; left: 20px;
+            width: 300px;
+            z-index: 100;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .panel {
+            background: var(--panel-bg);
+            backdrop-filter: blur(15px);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+
+        h2 { margin: 0 0 10px 0; font-size: 12px; letter-spacing: 2px; color: var(--primary); text-transform: uppercase; }
+
+        .btn-group { display: flex; gap: 8px; margin-bottom: 15px; }
+        button {
+            flex: 1;
+            background: rgba(255,255,255,0.05);
+            border: 1px solid var(--border);
+            color: white;
+            padding: 10px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 11px;
+            font-weight: 600;
+            transition: 0.2s;
+        }
+
+        button:hover { background: rgba(255,255,255,0.1); border-color: var(--primary); }
+        button.active { background: var(--primary); color: #000; }
+
+        #file-input-wrapper { position: relative; width: 100%; }
+        #file-input-wrapper input { position: absolute; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+        .upload-btn { background: rgba(0, 242, 255, 0.1); border: 1px dashed var(--primary); color: var(--primary); }
+
+        #coords-panel {
+            flex-grow: 1;
+            max-height: 400px;
+            overflow-y: auto;
+            font-family: 'Courier New', monospace;
+            font-size: 10px;
+            background: rgba(0,0,0,0.3);
+            border-radius: 8px;
+            padding: 10px;
+            border: 1px solid var(--border);
+        }
+
+        .coord-row { padding: 4px 0; border-bottom: 1px solid rgba(255,255,255,0.05); display: flex; justify-content: space-between; }
+        .coord-row span { color: var(--primary); }
+
+        #loader {
+            position: absolute; top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            display: none; color: var(--primary); font-weight: bold;
+            letter-spacing: 2px;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="loader">SYNCHRONIZING SCENE...</div>
+
+    <div id="ui-layer">
+        <div class="panel">
+            <h2>Model Selection</h2>
+            <div class="btn-group">
+                <button id="leftBtn" class="active" onclick="switchFoot('left')">LEFT FOOT</button>
+                <button id="rightBtn" onclick="switchFoot('right')">RIGHT FOOT</button>
+            </div>
+
+            <h2>Import Coordinates</h2>
+            <div id="file-input-wrapper">
+                <button class="upload-btn" style="width: 100%;">Upload .txt Data</button>
+                <input type="file" id="fileInput" accept=".txt">
+            </div>
+        </div>
+
+        <div class="panel" style="flex-grow: 1;">
+            <h2>Live Coordinates</h2>
+            <div id="coords-panel">
+                <div style="opacity: 0.5; text-align: center;">Awaiting data import...</div>
+            </div>
+        </div>
+    </div>
+
+    <div id="container"></div>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+        const MODELS = {
+            left: 'https://stuart-mcneill.github.io/3Dfootselection/Leftfoot.glb',
+            right: 'https://stuart-mcneill.github.io/feet-selection/RightFoot.glb'
+        };
+
+        let scene, camera, renderer, controls, currentModel;
+        let activeSide = 'left';
+        const loader = new GLTFLoader();
+
+        init();
+        animate();
+
+        function init() {
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x0a0a0c);
+
+            camera = new THREE.PerspectiveCamera(35, window.innerWidth / window.innerHeight, 0.1, 100);
+            camera.position.set(0, 0.8, 1.5);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(window.devicePixelRatio);
+            // Matches modern rendering profile
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            renderer.outputColorSpace = THREE.SRGBColorSpace;
+            document.getElementById('container').appendChild(renderer.domElement);
+
+            // Corrected High-Intensity Lighting from Version 4
+            const hemi = new THREE.HemisphereLight(0xffffff, 0x222222, 3.0);
+            scene.add(hemi);
+
+            const sun = new THREE.DirectionalLight(0xffffff, 2.0);
+            sun.position.set(5, 5, 5);
+            scene.add(sun);
+
+            controls = new OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+
+            loadModel(MODELS.left);
+
+            document.getElementById('fileInput').addEventListener('change', handleFile);
+            window.addEventListener('resize', onResize);
+        }
+
+        function loadModel(url) {
+            document.getElementById('loader').style.display = 'block';
+            
+            if (currentModel) scene.remove(currentModel);
+
+            loader.load(url, (gltf) => {
+                currentModel = gltf.scene;
+                
+                // Normalization: Ensure both feet are roughly the same scale
+                const box = new THREE.Box3().setFromObject(currentModel);
+                const size = new THREE.Vector3();
+                box.getSize(size);
+
+                // Use a fixed target size so Right matches Left regardless of GLB units
+                const targetSize = 0.6; 
+                const scale = targetSize / size.y;
+                currentModel.scale.set(scale, scale, scale);
+                
+                // KEEP ORIGIN AT 0,0,0 to fix Z-axis offset
+                currentModel.position.set(0, 0, 0);
+
+                scene.add(currentModel);
+                document.getElementById('loader').style.display = 'none';
+            });
+        }
+
+        window.switchFoot = function(side) {
+            if (activeSide === side) return;
+            activeSide = side;
+            document.getElementById('leftBtn').classList.toggle('active', side === 'left');
+            document.getElementById('rightBtn').classList.toggle('active', side === 'right');
+            loadModel(MODELS[side]);
+            document.getElementById('coords-panel').innerHTML = '<div style="opacity: 0.5;">Switching model...</div>';
+        }
+
+        function handleFile(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = (event) => parseData(event.target.result);
+            reader.readAsText(file);
+        }
+
+        function parseData(text) {
+            const panel = document.getElementById('coords-panel');
+            panel.innerHTML = '';
+            
+            // Remove any existing markers before adding new ones
+            const oldMarkers = [];
+            currentModel.traverse(child => {
+                if (child.isMarker) oldMarkers.push(child);
+            });
+            oldMarkers.forEach(m => currentModel.remove(m));
+
+            // Detect Foot Side from File
+            if (text.toUpperCase().includes("SIDE: LEFT")) switchFoot('left');
+            if (text.toUpperCase().includes("SIDE: RIGHT")) switchFoot('right');
+
+            // Find all instances of [x, y, z] or x, y, z
+            const regex = /(-?\d+\.\d+),\s*(-?\d+\.\d+),\s*(-?\d+\.\d+)/g;
+            let match;
+            let count = 0;
+
+            while ((match = regex.exec(text)) !== null) {
+                const x = parseFloat(match[1]);
+                const y = parseFloat(match[2]);
+                const z = parseFloat(match[3]);
+
+                addMarkerToModel(x, y, z);
+                
+                const row = document.createElement('div');
+                row.className = 'coord-row';
+                row.innerHTML = `P${count+1}: <span>${x.toFixed(3)}, ${y.toFixed(3)}, ${z.toFixed(3)}</span>`;
+                panel.appendChild(row);
+                count++;
+            }
+        }
+
+        function addMarkerToModel(x, y, z) {
+            const geo = new THREE.SphereGeometry(0.006, 12, 12);
+            const mat = new THREE.MeshBasicMaterial({ color: 0xff0000 });
+            const sphere = new THREE.Mesh(geo, mat);
+            
+            sphere.isMarker = true; // Tag for removal
+            sphere.position.set(x, y, z);
+            
+            // Adding to currentModel ensures markers scale with the foot
+            currentModel.add(sphere);
+        }
+
+        function onResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            controls.update();
+            renderer.render(scene, camera);
+        }
+    </script>
+</body>
+</html>
