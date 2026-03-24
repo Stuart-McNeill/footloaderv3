@@ -3,12 +3,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>3D Foot Analysis Tool</title>
+    <title>3D Foot Analysis Pro</title>
     <style>
         :root {
             --primary: #00f2ff;
             --bg: #0a0a0c;
-            --panel-bg: rgba(25, 25, 30, 0.9);
+            --panel-bg: rgba(20, 20, 25, 0.95);
             --border: rgba(255, 255, 255, 0.1);
         }
 
@@ -17,102 +17,102 @@
             width: 100%; height: 100%;
             overflow: hidden;
             background-color: var(--bg);
-            font-family: 'Inter', -apple-system, sans-serif;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
             color: white;
         }
 
         #ui-layer {
             position: absolute;
             top: 20px; left: 20px;
-            width: 300px;
+            width: 320px;
             z-index: 100;
             display: flex;
             flex-direction: column;
             gap: 15px;
+            pointer-events: none;
         }
 
         .panel {
             background: var(--panel-bg);
-            backdrop-filter: blur(15px);
+            backdrop-filter: blur(20px);
             border: 1px solid var(--border);
-            border-radius: 16px;
+            border-radius: 12px;
             padding: 20px;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            box-shadow: 0 15px 35px rgba(0,0,0,0.8);
+            pointer-events: auto;
         }
 
-        h2 { margin: 0 0 10px 0; font-size: 12px; letter-spacing: 2px; color: var(--primary); text-transform: uppercase; }
+        h2 { margin: 0 0 12px 0; font-size: 11px; letter-spacing: 2px; color: var(--primary); text-transform: uppercase; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
 
-        .btn-group { display: flex; gap: 8px; margin-bottom: 15px; }
+        .btn-group { display: flex; gap: 10px; margin-bottom: 15px; }
         button {
             flex: 1;
             background: rgba(255,255,255,0.05);
             border: 1px solid var(--border);
             color: white;
-            padding: 10px;
-            border-radius: 8px;
+            padding: 12px;
+            border-radius: 6px;
             cursor: pointer;
             font-size: 11px;
-            font-weight: 600;
-            transition: 0.2s;
+            font-weight: bold;
+            transition: 0.2s cubic-bezier(0.4, 0, 0.2, 1);
         }
 
-        button:hover { background: rgba(255,255,255,0.1); border-color: var(--primary); }
-        button.active { background: var(--primary); color: #000; }
+        button:hover { background: rgba(0, 242, 255, 0.1); border-color: var(--primary); color: var(--primary); }
+        button.active { background: var(--primary); color: #000; box-shadow: 0 0 15px rgba(0, 242, 255, 0.4); }
 
-        #file-input-wrapper { position: relative; width: 100%; }
-        #file-input-wrapper input { position: absolute; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
-        .upload-btn { background: rgba(0, 242, 255, 0.1); border: 1px dashed var(--primary); color: var(--primary); }
-
-        #coords-panel {
-            flex-grow: 1;
-            max-height: 400px;
-            overflow-y: auto;
-            font-family: 'Courier New', monospace;
-            font-size: 10px;
-            background: rgba(0,0,0,0.3);
+        .upload-area {
+            position: relative;
+            border: 2px dashed var(--border);
             border-radius: 8px;
+            padding: 20px;
+            text-align: center;
+            transition: 0.3s;
+        }
+        .upload-area:hover { border-color: var(--primary); background: rgba(0, 242, 255, 0.05); }
+        .upload-area input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+        .upload-label { font-size: 11px; color: #888; pointer-events: none; }
+
+        #coords-display {
+            margin-top: 15px;
+            max-height: 300px;
+            overflow-y: auto;
+            font-family: 'Consolas', monospace;
+            font-size: 10px;
+            background: rgba(0,0,0,0.5);
+            border-radius: 6px;
             padding: 10px;
-            border: 1px solid var(--border);
         }
 
-        .coord-row { padding: 4px 0; border-bottom: 1px solid rgba(255,255,255,0.05); display: flex; justify-content: space-between; }
-        .coord-row span { color: var(--primary); }
+        .coord-item { display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px solid rgba(255,255,255,0.05); }
+        .val { color: var(--primary); }
 
-        #loader {
-            position: absolute; top: 50%; left: 50%;
-            transform: translate(-50%, -50%);
-            display: none; color: var(--primary); font-weight: bold;
-            letter-spacing: 2px;
-        }
+        #status-bar { position: absolute; bottom: 20px; left: 20px; font-size: 10px; color: #555; text-transform: uppercase; letter-spacing: 1px; }
     </style>
 </head>
 <body>
 
-    <div id="loader">SYNCHRONIZING SCENE...</div>
-
     <div id="ui-layer">
         <div class="panel">
-            <h2>Model Selection</h2>
+            <h2>Active Model</h2>
             <div class="btn-group">
-                <button id="leftBtn" class="active" onclick="switchFoot('left')">LEFT FOOT</button>
-                <button id="rightBtn" onclick="switchFoot('right')">RIGHT FOOT</button>
+                <button id="leftBtn" class="active" onclick="switchFoot('left')">LEFT</button>
+                <button id="rightBtn" onclick="switchFoot('right')">RIGHT</button>
             </div>
 
             <h2>Import Coordinates</h2>
-            <div id="file-input-wrapper">
-                <button class="upload-btn" style="width: 100%;">Upload .txt Data</button>
+            <div class="upload-area">
+                <div class="upload-label">Drop .txt file or click to browse</div>
                 <input type="file" id="fileInput" accept=".txt">
             </div>
-        </div>
 
-        <div class="panel" style="flex-grow: 1;">
-            <h2>Live Coordinates</h2>
-            <div id="coords-panel">
-                <div style="opacity: 0.5; text-align: center;">Awaiting data import...</div>
+            <div id="coords-display">
+                <div style="text-align:center; opacity:0.5; padding: 10px;">No markers loaded</div>
             </div>
         </div>
     </div>
 
+    <div id="status-bar">Renderer: Three.js r160 | Mode: Analysis</div>
     <div id="container"></div>
 
     <script type="importmap">
@@ -129,13 +129,14 @@
         import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
         import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
-        const MODELS = {
+        const URLS = {
             left: 'https://stuart-mcneill.github.io/3Dfootselection/Leftfoot.glb',
             right: 'https://stuart-mcneill.github.io/feet-selection/RightFoot.glb'
         };
 
         let scene, camera, renderer, controls, currentModel;
         let activeSide = 'left';
+        let pendingMarkers = null;
         const loader = new GLTFLoader();
 
         init();
@@ -145,57 +146,64 @@
             scene = new THREE.Scene();
             scene.background = new THREE.Color(0x0a0a0c);
 
-            camera = new THREE.PerspectiveCamera(35, window.innerWidth / window.innerHeight, 0.1, 100);
-            camera.position.set(0, 0.8, 1.5);
+            camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.01, 100);
+            camera.position.set(0, 0.6, 1.2);
 
-            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
             renderer.setSize(window.innerWidth, window.innerHeight);
-            renderer.setPixelRatio(window.devicePixelRatio);
-            // Matches modern rendering profile
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
             renderer.toneMapping = THREE.ACESFilmicToneMapping;
-            renderer.outputColorSpace = THREE.SRGBColorSpace;
+            renderer.toneMappingExposure = 1.0; 
             document.getElementById('container').appendChild(renderer.domElement);
 
-            // Corrected High-Intensity Lighting from Version 4
-            const hemi = new THREE.HemisphereLight(0xffffff, 0x222222, 3.0);
-            scene.add(hemi);
+            // Balanced Balanced Lighting (Fixed Overexposure/Darkness)
+            scene.add(new THREE.AmbientLight(0xffffff, 0.5)); // General fill
 
-            const sun = new THREE.DirectionalLight(0xffffff, 2.0);
-            sun.position.set(5, 5, 5);
-            scene.add(sun);
+            const keyLight = new THREE.DirectionalLight(0xffffff, 1.2);
+            keyLight.position.set(2, 4, 3);
+            scene.add(keyLight);
+
+            const fillLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            fillLight.position.set(-2, 2, 2);
+            scene.add(fillLight);
+
+            const rimLight = new THREE.DirectionalLight(0xffffff, 0.5);
+            rimLight.position.set(0, 2, -4);
+            scene.add(rimLight);
 
             controls = new OrbitControls(camera, renderer.domElement);
             controls.enableDamping = true;
+            controls.dampingFactor = 0.05;
 
-            loadModel(MODELS.left);
+            loadModel(URLS.left);
 
             document.getElementById('fileInput').addEventListener('change', handleFile);
             window.addEventListener('resize', onResize);
         }
 
         function loadModel(url) {
-            document.getElementById('loader').style.display = 'block';
-            
             if (currentModel) scene.remove(currentModel);
 
             loader.load(url, (gltf) => {
                 currentModel = gltf.scene;
                 
-                // Normalization: Ensure both feet are roughly the same scale
+                // Normalizing size so Left and Right match exactly
                 const box = new THREE.Box3().setFromObject(currentModel);
                 const size = new THREE.Vector3();
                 box.getSize(size);
-
-                // Use a fixed target size so Right matches Left regardless of GLB units
-                const targetSize = 0.6; 
-                const scale = targetSize / size.y;
-                currentModel.scale.set(scale, scale, scale);
                 
-                // KEEP ORIGIN AT 0,0,0 to fix Z-axis offset
+                const targetH = 0.6;
+                const s = targetH / size.y;
+                currentModel.scale.set(s, s, s);
                 currentModel.position.set(0, 0, 0);
 
                 scene.add(currentModel);
-                document.getElementById('loader').style.display = 'none';
+
+                // If markers were loaded while model was switching, apply them now
+                if (pendingMarkers) {
+                    applyMarkers(pendingMarkers);
+                    pendingMarkers = null;
+                }
             });
         }
 
@@ -204,8 +212,7 @@
             activeSide = side;
             document.getElementById('leftBtn').classList.toggle('active', side === 'left');
             document.getElementById('rightBtn').classList.toggle('active', side === 'right');
-            loadModel(MODELS[side]);
-            document.getElementById('coords-panel').innerHTML = '<div style="opacity: 0.5;">Switching model...</div>';
+            loadModel(URLS[side]);
         }
 
         function handleFile(e) {
@@ -213,27 +220,34 @@
             if (!file) return;
 
             const reader = new FileReader();
-            reader.onload = (event) => parseData(event.target.result);
+            reader.onload = (event) => {
+                const text = event.target.result;
+                
+                // Detection logic
+                if (text.toUpperCase().includes("SIDE: LEFT")) switchFoot('left');
+                if (text.toUpperCase().includes("SIDE: RIGHT")) switchFoot('right');
+
+                // If model is still loading, queue the markers
+                if (!currentModel) {
+                    pendingMarkers = text;
+                } else {
+                    applyMarkers(text);
+                }
+            };
             reader.readAsText(file);
         }
 
-        function parseData(text) {
-            const panel = document.getElementById('coords-panel');
-            panel.innerHTML = '';
+        function applyMarkers(text) {
+            const display = document.getElementById('coords-display');
+            display.innerHTML = '';
             
-            // Remove any existing markers before adding new ones
-            const oldMarkers = [];
-            currentModel.traverse(child => {
-                if (child.isMarker) oldMarkers.push(child);
-            });
-            oldMarkers.forEach(m => currentModel.remove(m));
+            // Clear existing markers
+            const toRemove = [];
+            currentModel.traverse(c => { if (c.isMarker) toRemove.push(c); });
+            toRemove.forEach(m => currentModel.remove(m));
 
-            // Detect Foot Side from File
-            if (text.toUpperCase().includes("SIDE: LEFT")) switchFoot('left');
-            if (text.toUpperCase().includes("SIDE: RIGHT")) switchFoot('right');
-
-            // Find all instances of [x, y, z] or x, y, z
-            const regex = /(-?\d+\.\d+),\s*(-?\d+\.\d+),\s*(-?\d+\.\d+)/g;
+            // Improved Regex: captures floats/ints with/out brackets or labels
+            const regex = /(-?\d*\.?\d+)\s*,\s*(-?\d*\.?\d+)\s*,\s*(-?\d*\.?\d+)/g;
             let match;
             let count = 0;
 
@@ -242,26 +256,22 @@
                 const y = parseFloat(match[2]);
                 const z = parseFloat(match[3]);
 
-                addMarkerToModel(x, y, z);
-                
-                const row = document.createElement('div');
-                row.className = 'coord-row';
-                row.innerHTML = `P${count+1}: <span>${x.toFixed(3)}, ${y.toFixed(3)}, ${z.toFixed(3)}</span>`;
-                panel.appendChild(row);
+                const marker = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.005, 12, 12),
+                    new THREE.MeshBasicMaterial({ color: 0xff0000 })
+                );
+                marker.isMarker = true;
+                marker.position.set(x, y, z);
+                currentModel.add(marker);
+
+                const item = document.createElement('div');
+                item.className = 'coord-item';
+                item.innerHTML = `<span>ID: ${count + 1}</span><span class="val">${x}, ${y}, ${z}</span>`;
+                display.appendChild(item);
                 count++;
             }
-        }
-
-        function addMarkerToModel(x, y, z) {
-            const geo = new THREE.SphereGeometry(0.006, 12, 12);
-            const mat = new THREE.MeshBasicMaterial({ color: 0xff0000 });
-            const sphere = new THREE.Mesh(geo, mat);
             
-            sphere.isMarker = true; // Tag for removal
-            sphere.position.set(x, y, z);
-            
-            // Adding to currentModel ensures markers scale with the foot
-            currentModel.add(sphere);
+            if(count === 0) display.innerHTML = '<div style="color:#ff4444; text-align:center;">No valid data found</div>';
         }
 
         function onResize() {
